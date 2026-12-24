@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Harmattan, monde de sable</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sky:#efc79c;--deep:#3b1a0c;--ink:#2a1208;--soft:#6b3a20;--sun:#fff4de;--glass:rgba(255,236,210,.62)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(#e6a67b,#f5d4aa 62%,#c98d5d 62.2%,#b97c4f);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .9s cubic-bezier(.23,1,.32,1)}
+canvas.on{opacity:1}
+.ui{position:fixed;inset:0;pointer-events:none;display:grid;grid-template-rows:auto 1fr auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.ui button,.ui details,.ui .chapters{pointer-events:auto}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.title{max-width:34rem}
+h1{text-shadow:0 0 28px rgba(250,224,188,.9);font-weight:850;font-stretch:125%;font-size:clamp(38px,7.4vw,92px);line-height:.95;margin:0;letter-spacing:-.01em;color:var(--deep)}
+.lede,.hint,#status{text-shadow:0 0 12px #f8dcb4,0 0 4px #f8dcb4}
+.lede{margin:.55em 0 0;font-size:clamp(15px,1.6vw,17px);max-width:30rem;color:var(--ink)}
+.hint{margin:.4em 0 0;font-size:15px;color:var(--soft)}
+#status{margin:.5em 0 0;font-size:15px;font-weight:600;color:var(--deep)}
+.tools{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+button{white-space:nowrap;font:600 15px/1 Archivo,system-ui,sans-serif;color:var(--deep);background:var(--glass);border:1.5px solid rgba(59,26,12,.28);border-radius:999px;min-height:44px;padding:0 18px;cursor:pointer;transition:background-color .18s ease,border-color .18s ease,transform .12s cubic-bezier(.23,1,.32,1)}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){button:hover{background:rgba(255,244,226,.9);border-color:rgba(59,26,12,.55)}}
+button[aria-pressed=true],button.on{background:var(--deep);color:#fbe3c2;border-color:var(--deep)}
+#frame{position:fixed;display:none;border:1.5px solid var(--deep);pointer-events:none}
+#frame span{position:absolute;top:100%;right:0;margin-top:6px;font-size:13px;font-weight:600;color:var(--deep);background:var(--glass);padding:3px 8px;border-radius:6px;white-space:nowrap}
+body.debug #frame{display:block}
+.foot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.chapters{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px;scrollbar-width:none;max-width:100%}
+.chapters::-webkit-scrollbar{display:none}
+.chapters button{flex:none;scroll-snap-align:start;font-stretch:112%}
+.meta{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--deep);font-weight:600}
+#hud{background:var(--glass);border-radius:8px;padding:6px 10px;white-space:nowrap}
+details{position:relative}
+summary{white-space:nowrap;list-style:none;cursor:pointer;background:var(--glass);border:1.5px solid rgba(59,26,12,.28);border-radius:999px;min-height:44px;display:flex;align-items:center;padding:0 16px;font-size:15px}
+summary::-webkit-details-marker{display:none}
+summary:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+details[open] summary{background:var(--deep);color:#fbe3c2}
+.how{position:absolute;right:0;bottom:calc(100% + 10px);width:min(380px,calc(100vw - 32px));max-height:60vh;overflow:auto;background:#fbe8cf;color:var(--ink);border-radius:14px;padding:16px 18px;box-shadow:0 18px 40px -18px rgba(59,26,12,.55);font-size:15px;font-weight:400}
+.how h2{font-size:19px;font-stretch:115%;margin:0 0 8px;line-height:1.15}
+.how ul{margin:0;padding-left:18px}.how li{margin:0 0 7px}
+.how b{font-weight:700}
+#nogl{display:none;max-width:30rem;margin-top:10px;background:var(--glass);border-radius:10px;padding:10px 14px}
+body.nogl #nogl{display:block}
+@media (max-width:640px){.lede{font-size:15px;max-width:22rem}.tools button,.chapters button{padding:0 13px;font-size:14px}summary{padding:0 13px;font-size:14px}.foot{flex-direction:column;align-items:stretch}.meta{justify-content:space-between}}
+@media (prefers-reduced-motion:reduce){canvas{transition:none}button{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Monde de sable en 3D"></canvas>
+<div class="ui">
+  <div class="head">
+    <div class="title">
+      <h1>Harmattan</h1>
+      <p class="lede">De novembre à mars, le vent du Sahara voile Lomé de poussière. Ici, chaque grain est calculé par ta carte graphique.</p>
+      <p class="hint" id="hint">Pose le doigt pour souffler sur le sable. Deux doigts pour tourner autour.</p>
+      <p id="status">Préparation du sable…</p>
+      <p id="nogl">Ton navigateur ne donne pas accès à WebGL, alors le monde 3D ne peut pas s'afficher ici. Essaie Chrome à jour.</p>
+    </div>
+    <div class="tools">
+      <button id="dbg" aria-pressed="false">Voir le calcul</button>
+    </div>
+  </div>
+  <div></div>
+  <div class="foot">
+    <div class="chapters" id="chapters" role="group" aria-label="Formes du sable"></div>
+    <div class="meta">
+      <span id="hud">…</span>
+      <details>
+        <summary>Comment c'est fait</summary>
+        <div class="how">
+          <h2>Ce qui tourne sous le capot</h2>
+          <ul>
+            <li><b>Simulation sur la carte graphique.</b> Les positions et vitesses de chaque grain vivent dans deux textures. À chaque image, deux shaders les recalculent pour tous les grains en même temps.</li>
+            <li><b>Bruit de curl.</b> Un champ de bruit 3D sans divergence donne au vent ses tourbillons naturels.</li>
+            <li><b>Formes générées par code.</b> Le baobab, les dunes et le mot Lomé sont des nuages de points créés par des fonctions, sans aucun modèle 3D téléchargé.</li>
+            <li><b>Rayons de soleil.</b> La scène est redessinée en silhouette, puis floutée vers le soleil pour simuler la lumière dans la poussière.</li>
+            <li><b>Post-traitement.</b> Ondulation de chaleur au ras du sol, vignettage et grain de film.</li>
+            <li><b>Qualité adaptative.</b> La page mesure ses images par seconde et réduit la résolution si ton téléphone peine.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+<div id="frame"><span id="frameLabel">Texture des positions</span></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const canvas = $('gl'), status = $('status'), hud = $('hud');
+const touch = matchMedia('(pointer:coarse)').matches;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!touch) $('hint').textContent = 'Bouge la souris pour souffler, clique pour une rafale, glisse pour tourner autour.';
+
+const CH = [
+  {id:'vent', name:'Le vent'},
+  {id:'baobab', name:'Le baobab'},
+  {id:'dunes', name:'Les dunes'},
+  {id:'lome', name:'Lomé'}
+];
+$('chapters').innerHTML = CH.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===0}">${c.name}</button>`).join('');
+
+const s = document.createElement('script');
+s.src = 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js';
+s.onload = () => { try { boot(); } catch (e) { fail(e); } };
+s.onerror = () => { status.textContent = "Le moteur 3D n'a pas pu se charger. Vérifie ta connexion puis recharge la page."; };
+document.body.appendChild(s);
+
+function fail(e){ console.error(e); document.body.classList.add('nogl'); status.textContent=''; }
+
+function boot(){
+const T = window.THREE;
+const renderer = new T.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance', alpha:false, stencil:false});
+const gl = renderer.getContext();
+const isGL2 = renderer.capabilities.isWebGL2;
+const ext = n => renderer.extensions.has(n);
+let FT = null;
+if (isGL2 && ext('EXT_color_buffer_float')) FT = T.FloatType;
+else if (ext('EXT_color_buffer_half_float') || ext('OES_texture_half_float')) FT = T.HalfFloatType;
+const SIM = FT !== null && renderer.capabilities.vertexTextures;
+const small = Math.min(innerWidth, innerHeight) < 700 || touch;
+const SIZE = SIM ? (small ? 160 : 256) : 96;
+const N = SIZE*SIZE;
+status.textContent = `Préparation de ${N.toLocaleString('fr-FR')} grains…`;
+
+// ---------- shapes, generated on the CPU once ----------
+let rs = 12345;
+const rnd = () => (rs = (rs*16807) % 2147483647) / 2147483647;
+const FLOOR = -1.6;
+function shapeVent(){
+  const a = new Float32Array(N*4);
+  for (let i=0;i<N;i++){
+    const th=rnd()*Math.PI*2, r=1.3+Math.pow(rnd(),1.1)*2.3, hy=Math.pow(rnd(),1.7)*(3.4-(r-1.3)*.8); a[i*4]=Math.cos(th)*r; a[i*4+1]=FLOOR+.1+hy; a[i*4+2]=Math.sin(th)*r; a[i*4+3]=rnd();
+  }
+  return a;
+}
+function shapeBaobab(){
+  const segs=[]; // bezier tube segments
+  const add=(p0,p1,p2,r0,r1)=>segs.push({p0,p1,p2,r0,r1,w:0});
+  const top=[0,0.95,0];
+  const K=9;
+  for(let k=0;k<K;k++){
+    const az=k/K*Math.PI*2+rnd()*.5, el=.18+rnd()*.42, len=1.3+rnd()*.7;
+    const dir=[Math.cos(az)*Math.cos(el),Math.sin(el),Math.sin(az)*Math.cos(el)];
+    const p0=[top[0]+dir[0]*.25,top[1],top[2]+dir[2]*.25];
+    const p2=[p0[0]+dir[0]*len,p0[1]+dir[1]*len+.25,p0[2]+dir[2]*len];
+    const p1=[p0[0]+dir[0]*len*.55,p0[1]+dir[1]*len*.25,p0[2]+dir[2]*len*.55];
+    add(p0,p1,p2,.24,.08);
+    const subs=3+Math.floor(rnd()*2);
+    for(let j=0;j<subs;j++){
+      const t=.45+rnd()*.4, q=bez(p0,p1,p2,t);
+      const az2=az+(rnd()-.5)*1.8, el2=.5+rnd()*.6, l2=.45+rnd()*.5;
+      const d2=[Math.cos(az2)*Math.cos(el2),Math.sin(el2),Math.sin(az2)*Math.cos(el2)];
+      const e=[q[0]+d2[0]*l2,q[1]+d2[1]*l2,q[2]+d2[2]*l2];
+      add(q,[ (q[0]+e[0])/2, (q[1]+e[1])/2+.06, (q[2]+e[2])/2 ],e,.085-.02*t,.025);
+      for(let m=0;m<2;m++){
+        const tw=.5+rnd()*.4, w=bez(q,[(q[0]+e[0])/2,(q[1]+e[1])/2+.06,(q[2]+e[2])/2],e,tw);
+        const a3=az2+(rnd()-.5)*2.4, l3=.18+rnd()*.25;
+        const f=[w[0]+Math.cos(a3)*l3,w[1]+l3*.8,w[2]+Math.sin(a3)*l3];
+        add(w,[(w[0]+f[0])/2,(w[1]+f[1])/2,(w[2]+f[2])/2],f,.03,.01);
+      }
+    }
+  }
+  let tot=0; for(const g of segs){ g.w=(g.r0+g.r1)*dist(g.p0,g.p2); tot+=g.w; }
+  const a=new Float32Array(N*4);
+  const nTrunk=Math.floor(N*.42), nGround=Math.floor(N*.1);
+  for(let i=0;i<N;i++){
+    let x,y,z,sh=1.05;
+    if(i<nTrunk){
+      const v=Math.pow(rnd(),.9), h=FLOOR+v*(0.95-FLOOR);
+      const prof=.6+.4*(1-Math.pow((v-.42)*1.75,2))+.32*Math.exp(-v*9);
+      const th=rnd()*Math.PI*2;
+      const r=Math.max(.32,prof)*(1+.05*Math.sin(th*13+h*4)+.02*Math.sin(th*41));
+      x=Math.cos(th)*r; y=h; z=Math.sin(th)*r; sh=.7+.35*Math.max(0,Math.sin(th)*.6+Math.cos(th)*.3)+.15*v;
+    } else if(i<nTrunk+nGround){
+      const th=rnd()*Math.PI*2, r=.7+Math.pow(rnd(),1.8)*2.6;
+      x=Math.cos(th)*r; y=FLOOR+rnd()*.03; z=Math.sin(th)*r; sh=.55+.45*Math.min(1,(r-.7)/1.5);
+    } else {
+      let pick=rnd()*tot, g=segs[0];
+      for(const sg of segs){ if((pick-=sg.w)<=0){ g=sg; break; } }
+      const t=rnd(), c=bez(g.p0,g.p1,g.p2,t), c2=bez(g.p0,g.p1,g.p2,Math.min(1,t+.01));
+      const tg=norm([c2[0]-c[0],c2[1]-c[1],c2[2]-c[2]]);
+      const up=Math.abs(tg[1])>.9?[1,0,0]:[0,1,0];
+      const n1=norm(cross(tg,up)), n2=cross(tg,n1);
+      const th=rnd()*Math.PI*2, r=g.r0+(g.r1-g.r0)*t;
+      x=c[0]+(n1[0]*Math.cos(th)+n2[0]*Math.sin(th))*r;
+      y=c[1]+(n1[1]*Math.cos(th)+n2[1]*Math.sin(th))*r;
+      z=c[2]+(n1[2]*Math.cos(th)+n2[2]*Math.sin(th))*r;
+    }
+    a[i*4]=x; a[i*4+1]=y; a[i*4+2]=z; a[i*4+3]=sh;
+  }
+  return a;
+}
+function shapeDunes(){
+  const a=new Float32Array(N*4);
+  for(let i=0;i<N;i++){
+    const x=(rnd()-.5)*12, z=(rnd()-.5)*8;
+    const y=dh(x,z)+rnd()*.02, e=.05;
+    const nx=dh(x-e,z)-dh(x+e,z), nz=dh(x,z-e)-dh(x,z+e), nl=Math.hypot(nx,2*e,nz);
+    const lam=Math.max(0,(nx*.86+2*e*.3+nz*-.4)/nl);
+    a[i*4]=x; a[i*4+1]=y; a[i*4+2]=z; a[i*4+3]=.6+lam*.85;
+  }
+  return a;
+}
+function dh(x,z){ const ph=x*.42+.75*Math.sin(z*.33)+z*.12, ridge=1-Math.abs(Math.sin(ph)); return FLOOR+1.35*Math.pow(ridge,2.4)+.22*Math.sin(z*.5+x*.2)+.18+.025*Math.sin(x*9+z*2.5); }
+function shapeLome(){
+  const tall=innerHeight>innerWidth*1.1, W=1024,H=tall?640:320, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d'); x.fillStyle='#000'; x.textAlign='center'; x.textBaseline='middle';
+  x.font='850 250px Archivo, Arial Black, sans-serif';
+  try{ x.fontStretch='expanded'; }catch(e){}
+  if(tall){ x.fillText('Lo',W/2,H/2-125); x.fillText('mé',W/2,H/2+135); } else x.fillText('Lomé',W/2,H/2+10);
+  const d=x.getImageData(0,0,W,H).data, pts=[];
+  for(let py=0;py<H;py+=2)for(let px=0;px<W;px+=2) if(d[(py*W+px)*4+3]>128) pts.push(px,py);
+  const a=new Float32Array(N*4), m=pts.length/2, sc=(tall?9.2:7.6)/W;
+  for(let i=0;i<N;i++){
+    const k=Math.floor(rnd()*m);
+    a[i*4]=(pts[k*2]+rnd()*2-W/2)*sc;
+    a[i*4+1]=-(pts[k*2+1]+rnd()*2-H/2)*sc+.55;
+    a[i*4+2]=(rnd()-.5)*.55;
+    a[i*4+3]=1;
+  }
+  return a;
+}
+function bez(a,b,c,t){const u=1-t;return [u*u*a[0]+2*u*t*b[0]+t*t*c[0],u*u*a[1]+2*u*t*b[1]+t*t*c[1],u*u*a[2]+2*u*t*b[2]+t*t*c[2]];}
+function dist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);}
+function norm(v){const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+
+// ---------- chapter looks (sky, sun, sand, camera) ----------
+const hex = h => new T.Color(h);
+const LOOK = [
+  {top:'#e39a6e',hor:'#f7d6ab',gnd:'#c48655',sun:[-.45,.07,-.9],sunc:'#fff1d6',a:'#6e3a1c',b:'#b67a46',c:'#f6d6a2',r:10.5,ph:.16,ty:.2,rays:1.3,attract:.22,curl:1,grav:.12,wind:[0,0,0],wrap:1,hs:.25},
+  {top:'#e3ad7c',hor:'#f6e0bd',gnd:'#cc9b6b',sun:[.1,.2,-1],sunc:'#fff7e6',a:'#4a230f',b:'#93592e',c:'#f1cf9d',r:8.8,ph:.1,ty:.45,rays:1.4,attract:1,curl:.16,grav:0,wind:[0,0,0],wrap:0,hs:.25},
+  {top:'#d9864f',hor:'#f2bf88',gnd:'#9c5730',sun:[.35,.07,-1],sunc:'#ffe9c4',a:'#5e2d12',b:'#a8693a',c:'#fff0cc',r:9.2,ph:.16,ty:-.85,rays:1.3,attract:1,curl:.22,grav:0,wind:[0,0,0],wrap:0,hs:.6,fog:.75,sz:1.25},
+  {top:'#99412b',hor:'#ef9a60',gnd:'#8a4529',sun:[-.15,.05,-1],sunc:'#ffcf96',a:'#2c1209',b:'#76361c',c:'#ffb46e',r:9,ph:.05,ty:.45,rays:1.25,attract:1,curl:.12,grav:0,wind:[0,0,0],wrap:0,hs:.2}
+].map(L=>({...L, top:hex(L.top),hor:hex(L.hor),gnd:hex(L.gnd),sunc:hex(L.sunc),a:hex(L.a),b:hex(L.b),c:hex(L.c),sun:new T.Vector3(...L.sun).normalize(),wind:new T.Vector3(...L.wind)}));
+const cur = {top:LOOK[0].top.clone(),hor:LOOK[0].hor.clone(),gnd:LOOK[0].gnd.clone(),sunc:LOOK[0].sunc.clone(),a:LOOK[0].a.clone(),b:LOOK[0].b.clone(),c:LOOK[0].c.clone(),sun:LOOK[0].sun.clone(),r:LOOK[0].r,ph:LOOK[0].ph,ty:LOOK[0].ty,rays:LOOK[0].rays};
+
+// ---------- GLSL ----------
+const NOISE = `
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){
+ const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+ vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+ vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+ vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+ i=mod289(i);
+ vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+ float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx;
+ vec4 j=p-49.0*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+ vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y);
+ vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+ vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0));
+ vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+ vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+ vec4 nm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+ p0*=nm.x;p1*=nm.y;p2*=nm.z;p3*=nm.w;
+ vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+ return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+vec3 sv3(vec3 x){return vec3(snoise(x),snoise(vec3(x.y-19.1,x.z+33.4,x.x+47.2)),snoise(vec3(x.z+74.2,x.x-124.5,x.y+99.4)));}
+vec3 curl(vec3 p){
+ const float e=0.1; vec3 dx=vec3(e,0.,0.),dy=vec3(0.,e,0.),dz=vec3(0.,0.,e);
+ vec3 a=sv3(p-dx),b=sv3(p+dx),c=sv3(p-dy),d=sv3(p+dy),f=sv3(p-dz),g=sv3(p+dz);
+ return normalize(vec3(d.z-c.z-g.y+f.y, g.x-f.x-b.z+a.z, b.y-a.y-d.x+c.x)+1e-5);
+}`;
+const QUADV = `varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,0.,1.);}`;
+
+const velFrag = NOISE + `
+uniform sampler2D tPos,tVel,tTarget; uniform float uDt,uTime,uSwitch,uAttract,uCurl,uGrav,uFloor,uFinger,uWrap;
+uniform vec3 uRo,uRd,uWind,uFVel; uniform vec4 uGust; varying vec2 vUv;
+void main(){
+ vec4 P=texture2D(tPos,vUv); vec3 p=P.xyz; vec3 v=texture2D(tVel,vUv).xyz; vec4 TG=texture2D(tTarget,vUv); vec3 tg=TG.xyz; float tw=uWrap>0.5?0.8+0.4*TG.w:TG.w; float shd=mix(texture2D(tVel,vUv).w,tw,clamp(uDt*3.,0.,1.));
+ float seed=P.w;
+ float a=clamp((uTime-uSwitch)*0.65-seed*0.85,0.,1.); a=a*a*(3.-2.*a);
+ float att=uAttract*a;
+ vec3 acc=(tg-p)*att*7.0;
+ float sw=uCurl*(1.0-a*0.85)+0.03;
+ acc+=curl(p*0.32+vec3(0.,uTime*0.05,uTime*0.11))*sw*2.6;
+ acc+=uWind*(1.0-att);
+ acc+=vec3(-p.z,0.,p.x)/(length(p.xz)+0.6)*uWrap*1.9;
+ acc.xz-=p.xz*uWrap*0.05*smoothstep(4.5,7.,length(p.xz));
+ acc.y-=uGrav;
+ vec3 d=p-uRo; float pr=max(dot(d,uRd),0.); vec3 off=p-(uRo+uRd*pr); float dl=length(off);
+ float fall=exp(-dl*dl*1.4)*uFinger;
+ acc+=(off/(dl+1e-3)*5.0+uFVel*2.6)*fall;
+ vec3 gq=p-uGust.xyz; float gd=length(gq); acc+=gq/(gd+1e-3)*uGust.w*55.0*exp(-gd*gd*0.55);
+ v+=acc*uDt;
+ v*=pow(mix(0.972,0.885,att),uDt*60.0);
+ if(p.y<=uFloor+0.02&&v.y<0.){v.y*=-0.22;v.xz*=0.9;}
+ gl_FragColor=vec4(v,shd);
+}`;
+const posFrag = `
+uniform sampler2D tPos,tVel; uniform float uDt,uFloor,uWrap; varying vec2 vUv;
+void main(){
+ vec4 P=texture2D(tPos,vUv); vec3 v=texture2D(tVel,vUv).xyz; vec3 p=P.xyz+v*uDt;
+ p.y=max(p.y,uFloor);
+ if(abs(p.x)>40.||abs(p.y)>40.||abs(p.z)>40.)p=vec3(0.,0.,0.);
+ gl_FragColor=vec4(p,P.w);
+}`;
+const partVert = `
+attribute vec2 ref; attribute float seed;
+#ifdef SIMLESS
+attribute vec3 s0; attribute vec3 s1; attribute vec3 s2; attribute vec3 s3; uniform vec4 uW; uniform float uTime;
+#else
+uniform sampler2D tPos,tVel;
+#endif
+uniform float uSize,uPR,uOcc,uHS,uFogK,uSz; uniform vec3 cA,cB,cC; varying vec3 vCol; varying float vFog;
+void main(){
+#ifdef SIMLESS
+ vec3 P=s0*uW.x+s1*uW.y+s2*uW.z+s3*uW.w; P+=0.04*vec3(sin(uTime*.8+seed*40.),cos(uTime*.7+seed*31.),sin(uTime*.6+seed*17.)); float sp=0.,shd=1.;
+#else
+ vec3 P=texture2D(tPos,ref).xyz; vec4 V=texture2D(tVel,ref); float sp=length(V.xyz); float shd=V.w;
+#endif
+ vec4 mv=modelViewMatrix*vec4(P,1.); gl_Position=projectionMatrix*mv;
+ float d=max(-mv.z,0.1);
+ vCol=mix(mix(cA,cB,seed),cC,smoothstep(0.8,3.5,sp));
+ vCol*=mix(1.,0.62+0.62*smoothstep(-1.5,-0.2,P.y),uHS)*shd;
+ vFog=clamp((smoothstep(4.,20.,d)*0.85+0.08)*uFogK,0.,1.);
+ gl_PointSize=min(uSz*uSize*uPR*(0.55+seed*0.9)/d*(uOcc>0.5?1.15:1.),40.);
+}`;
+const partFrag = `
+uniform float uOcc; uniform vec3 uSunV,uHaze; varying vec3 vCol; varying float vFog;
+void main(){
+ vec2 c=gl_PointCoord*2.-1.; float r2=dot(c,c); if(r2>1.)discard;
+ if(uOcc>0.5){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+ vec3 n=vec3(c.x,-c.y,sqrt(1.-r2));
+ float l=max(dot(n,uSunV),0.)*0.75+0.42;
+ vec3 col=mix(vCol*l,uHaze,vFog);
+ gl_FragColor=vec4(col,1.);
+}`;
+const skyFrag = `
+uniform vec3 uTop,uHor,uGnd,uSunC,uSun,uR,uU,uF; uniform float uTan,uAsp,uOcc; varying vec2 vUv;
+void main(){
+ vec2 nd=vUv*2.-1.;
+ vec3 dir=normalize(uF+nd.x*uAsp*uTan*uR+nd.y*uTan*uU);
+ float sd=max(dot(dir,uSun),0.);
+ float disc=smoothstep(0.9988,0.9994,sd);
+ if(uOcc>0.5){ gl_FragColor=vec4(vec3(disc+pow(sd,220.)*0.55),1.); return; }
+ float y=dir.y;
+ vec3 sky=mix(uHor,uTop,pow(smoothstep(0.,0.65,y),0.8));
+ vec3 gnd=mix(uHor,uGnd,smoothstep(0.,-0.18,y));
+ vec3 col=y>0.?sky:gnd;
+ col+=uSunC*(pow(sd,12.)*0.22+pow(sd,90.)*0.35);
+ col=mix(col,uSunC,disc*0.92);
+ gl_FragColor=vec4(col,1.);
+}`;
+const raysFrag = `
+uniform sampler2D tOcc; uniform vec2 uSun; uniform float uDens,uDecay,uW; varying vec2 vUv;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+ vec2 tc=vUv; vec2 dl=(tc-uSun)*(uDens/float(NS)); tc-=dl*h(vUv*512.);
+ float ill=1.; vec3 col=vec3(0.);
+ for(int i=0;i<NS;i++){ tc-=dl; col+=texture2D(tOcc,tc).rgb*ill*uW; ill*=uDecay; }
+ gl_FragColor=vec4(col,1.);
+}`;
+const compFrag = `
+uniform sampler2D tScene,tRays,tDbg; uniform vec3 uSunC; uniform float uRays,uTime,uShim,uGrain,uDebug; uniform vec2 uRes; uniform vec4 uBox; varying vec2 vUv;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){
+ vec2 uv=vUv; float sh=smoothstep(0.5,0.,uv.y)*uShim;
+ uv.x+=sin(uv.y*95.+uTime*4.)*0.0011*sh; uv.y+=cos(uv.x*70.+uTime*3.)*0.0007*sh;
+ vec3 c=texture2D(tScene,uv).rgb;
+ vec3 r=texture2D(tRays,vUv).rgb*uSunC*uRays;
+ c=1.-(1.-c)*(1.-min(r,vec3(1.)));
+ vec2 q=vUv-0.5; c*=mix(1.,0.8,dot(q,q)*1.7);
+ c+=(h(vUv*uRes+fract(uTime)*97.)-0.5)*uGrain;
+ if(uDebug>0.5){ vec2 px=vUv*uRes; vec2 l=(px-uBox.xy)/uBox.zw;
+  if(l.x>=0.&&l.x<=1.&&l.y>=0.&&l.y<=1.){ c=texture2D(tDbg,l).xyz*0.11+0.5; } }
+ gl_FragColor=vec4(c,1.);
+}`;
+
+// ---------- sim targets ----------
+const shapes=[shapeVent(),shapeBaobab(),shapeDunes(),null];
+const mkTex = arr => { const t=new T.DataTexture(arr,SIZE,SIZE,T.RGBAFormat,T.FloatType); t.needsUpdate=true; return t; };
+
+// ---------- render targets ----------
+const rtOpt = (type) => ({type, format:T.RGBAFormat, minFilter:T.NearestFilter, magFilter:T.NearestFilter, depthBuffer:false, stencilBuffer:false});
+let posA,posB,velA,velB,targets=[],simScene,simCam,simMesh,velMat,posMat;
+const quadGeo=new T.PlaneGeometry(2,2);
+const orthoCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
+if(SIM){
+  posA=new T.WebGLRenderTarget(SIZE,SIZE,rtOpt(FT)); posB=posA.clone();
+  velA=new T.WebGLRenderTarget(SIZE,SIZE,rtOpt(FT)); velB=velA.clone();
+  simScene=new T.Scene(); simCam=orthoCam;
+  velMat=new T.ShaderMaterial({vertexShader:QUADV,fragmentShader:velFrag,uniforms:{
+    tPos:{value:null},tVel:{value:null},tTarget:{value:null},uDt:{value:0},uTime:{value:0},uSwitch:{value:0},
+    uAttract:{value:.06},uCurl:{value:1},uGrav:{value:.55},uFloor:{value:FLOOR},uFinger:{value:0},uWrap:{value:1},
+    uRo:{value:new T.Vector3()},uRd:{value:new T.Vector3(0,0,-1)},uWind:{value:new T.Vector3()},uFVel:{value:new T.Vector3()},uGust:{value:new T.Vector4(0,0,0,0)}}});
+  posMat=new T.ShaderMaterial({vertexShader:QUADV,fragmentShader:posFrag,uniforms:{tPos:{value:null},tVel:{value:null},uDt:{value:0},uFloor:{value:FLOOR},uWrap:{value:1}}});
+  simMesh=new T.Mesh(quadGeo,velMat); simScene.add(simMesh); simMesh.frustumCulled=false;
+  // seed initial state with a copy shader
+  const seedMat=new T.ShaderMaterial({vertexShader:QUADV,fragmentShader:`uniform sampler2D t; varying vec2 vUv; void main(){gl_FragColor=texture2D(t,vUv);}`,uniforms:{t:{value:null}}});
+  const v0=shapes[0];
+  targets[0]=mkTex(v0); targets[1]=mkTex(shapes[1]); targets[2]=mkTex(shapes[2]);
+  simMesh.material=seedMat; seedMat.uniforms.t.value=targets[0];
+  for(const rt of [posA,posB]){ renderer.setRenderTarget(rt); renderer.render(simScene,simCam); }
+  { const z=new Float32Array(N*4); for(let i=0;i<N;i++) z[i*4+3]=1; seedMat.uniforms.t.value=mkTex(z); }
+  for(const rt of [velA,velB]){ renderer.setRenderTarget(rt); renderer.render(simScene,simCam); }
+  renderer.setRenderTarget(null);
+  velMat.uniforms.tTarget.value=targets[0];
+}
+
+// ---------- scene ----------
+const scene=new T.Scene();
+const camera=new T.PerspectiveCamera(38,innerWidth/innerHeight,.05,200);
+const skyMat=new T.ShaderMaterial({vertexShader:`varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,0.9999,1.);}`,fragmentShader:skyFrag,depthWrite:false,depthTest:false,uniforms:{
+  uTop:{value:cur.top},uHor:{value:cur.hor},uGnd:{value:cur.gnd},uSunC:{value:cur.sunc},uSun:{value:cur.sun},
+  uR:{value:new T.Vector3()},uU:{value:new T.Vector3()},uF:{value:new T.Vector3()},uTan:{value:1},uAsp:{value:1},uOcc:{value:0}}});
+const sky=new T.Mesh(quadGeo,skyMat); sky.frustumCulled=false; sky.renderOrder=-1; scene.add(sky);
+
+const pg=new T.BufferGeometry();
+const ref=new Float32Array(N*2), seedA=new Float32Array(N);
+for(let i=0;i<N;i++){ ref[i*2]=((i%SIZE)+.5)/SIZE; ref[i*2+1]=(Math.floor(i/SIZE)+.5)/SIZE; seedA[i]=rnd(); }
+pg.setAttribute('position',new T.BufferAttribute(new Float32Array(N*3),3));
+pg.setAttribute('ref',new T.BufferAttribute(ref,2));
+pg.setAttribute('seed',new T.BufferAttribute(seedA,1));
+const partUni={tPos:{value:null},tVel:{value:null},uSize:{value:small?19:15},uPR:{value:1},uOcc:{value:0},cA:{value:cur.a},cB:{value:cur.b},cC:{value:cur.c},uSunV:{value:new T.Vector3()},uHaze:{value:cur.hor},uHS:{value:.25},uFogK:{value:1},uSz:{value:1},uW:{value:new T.Vector4(1,0,0,0)},uTime:{value:0}};
+const partMat=new T.ShaderMaterial({vertexShader:partVert,fragmentShader:partFrag,uniforms:partUni,defines:SIM?{}:{SIMLESS:1}});
+const points=new T.Points(pg,partMat); points.frustumCulled=false; scene.add(points);
+
+// shape Lomé waits for the font so the letters use Archivo
+const fontReady=Promise.race([document.fonts?document.fonts.load('850 250px Archivo'):Promise.resolve(),new Promise(r=>setTimeout(r,2500))]);
+fontReady.then(()=>{
+  shapes[3]=shapeLome();
+  if(SIM){ targets[3]=mkTex(shapes[3]); }
+  else {
+    const pick=(arr)=>{const o=new Float32Array(N*3);for(let i=0;i<N;i++){o[i*3]=arr[i*4];o[i*3+1]=arr[i*4+1];o[i*3+2]=arr[i*4+2];}return o;};
+    shapes.forEach((sA,k)=>pg.setAttribute('s'+k,new T.BufferAttribute(pick(sA),3)));
+  }
+  ready=true;
+});
+
+// ---------- post-processing targets ----------
+const rtScene=new T.WebGLRenderTarget(4,4,{type:T.UnsignedByteType,samples:(isGL2&&!small)?4:0});
+const rtOcc=new T.WebGLRenderTarget(4,4,{type:T.UnsignedByteType,depthBuffer:true});
+const rtRays=new T.WebGLRenderTarget(4,4,{type:T.UnsignedByteType,depthBuffer:false});
+const raysMat=new T.ShaderMaterial({vertexShader:QUADV,fragmentShader:raysFrag,defines:{NS:small?30:52},uniforms:{tOcc:{value:rtOcc.texture},uSun:{value:new T.Vector2(.5,.5)},uDens:{value:.92},uDecay:{value:small?.955:.972},uW:{value:small?.07:.042}}});
+const compMat=new T.ShaderMaterial({vertexShader:QUADV,fragmentShader:compFrag,uniforms:{tScene:{value:rtScene.texture},tRays:{value:rtRays.texture},tDbg:{value:null},uSunC:{value:cur.sunc},uRays:{value:1},uTime:{value:0},uShim:{value:reduce?0:1},uGrain:{value:reduce?.015:.035},uDebug:{value:0},uRes:{value:new T.Vector2()},uBox:{value:new T.Vector4()}}});
+const postScene=new T.Scene(), postMesh=new T.Mesh(quadGeo,compMat); postMesh.frustumCulled=false; postScene.add(postMesh);
+
+// ---------- sizing + adaptive quality ----------
+const LEVELS = small ? [Math.min(devicePixelRatio,1.75),1.25,.9] : [Math.min(devicePixelRatio,2),1.4,1];
+let level=0, W=0, H=0, PR=1;
+function resize(force){
+  const w=innerWidth, h=innerHeight;
+  if(!force && w===W && Math.abs(h-H)<140) return;
+  W=w; H=h; PR=LEVELS[level];
+  renderer.setPixelRatio(PR); renderer.setSize(W,H,false);
+  const bw=Math.floor(W*PR), bh=Math.floor(H*PR);
+  rtScene.setSize(bw,bh);
+  const div=small?3:2; rtOcc.setSize(Math.ceil(bw/div),Math.ceil(bh/div)); rtRays.setSize(Math.ceil(bw/div),Math.ceil(bh/div));
+  camera.aspect=W/H;
+  const vf=W/H<1?2*Math.atan(Math.tan(20*Math.PI/180)/(W/H))*180/Math.PI:38;
+  camera.fov=Math.min(vf,72); camera.updateProjectionMatrix();
+  partUni.uPR.value=PR; compMat.uniforms.uRes.value.set(bw,bh);
+  placeFrame();
+}
+function placeFrame(){
+  const sz=Math.min(170,Math.round(W*.34)), fr=$('frame');
+  const top=small?Math.round(H*.42):120;
+  fr.style.cssText=`width:${sz}px;height:${sz}px;right:16px;top:${top}px`;
+  compMat.uniforms.uBox.value.set((W-16-sz)*PR,(H-top-sz)*PR,sz*PR,sz*PR);
+  $('frameLabel').textContent=`Texture des positions, ${SIZE} × ${SIZE}`;
+}
+addEventListener('resize',()=>resize(false));
+
+// ---------- input: wind, gusts, orbit ----------
+const ptrs=new Map(); let lastMove=-10, fingerDown=false, pinch0=0, cen0=null, downAt=null;
+let orbT=0, orbP=0, orbVT=0, orbVP=0, zoom=1, lastUser=-10;
+const ndc=new T.Vector2(), ray=new T.Vector3(), fPt=new T.Vector3(), fPrev=new T.Vector3(), fVel=new T.Vector3(); let fHas=false;
+const gust=new T.Vector4(0,0,0,0);
+function setNdc(e){ ndc.set(e.clientX/W*2-1, -(e.clientY/H)*2+1); }
+canvas.addEventListener('pointerdown',e=>{
+  canvas.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){ downAt={x:e.clientX,y:e.clientY,t:performance.now()}; setNdc(e); fingerDown=e.pointerType!=='mouse'; lastMove=now; }
+  if(ptrs.size===2){ const [a,b]=[...ptrs.values()]; pinch0=Math.hypot(a.x-b.x,a.y-b.y); cen0={x:(a.x+b.x)/2,y:(a.y+b.y)/2}; fingerDown=false; downAt=null; }
+  lastUser=now;
+});
+canvas.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);
+  if(ptrs.size===2&&p){
+    p.x=e.clientX; p.y=e.clientY; const [a,b]=[...ptrs.values()];
+    const c={x:(a.x+b.x)/2,y:(a.y+b.y)/2}, d=Math.hypot(a.x-b.x,a.y-b.y);
+    orbVT=-(c.x-cen0.x)*.006; orbVP=(c.y-cen0.y)*.004; cen0=c;
+    if(pinch0>0){ zoom=Math.min(1.6,Math.max(.55,zoom*pinch0/d)); pinch0=d; }
+    lastUser=now; return;
+  }
+  setNdc(e); lastMove=now;
+  if(p&&e.pointerType==='mouse'&&(e.buttons&1)){
+    orbVT=-(e.clientX-p.x)*.006; orbVP=(e.clientY-p.y)*.004; lastUser=now;
+  }
+  if(p){ p.x=e.clientX; p.y=e.clientY; }
+});
+function up(e){
+  if(downAt&&ptrs.size===1){
+    const dx=e.clientX-downAt.x, dy=e.clientY-downAt.y;
+    if(Math.hypot(dx,dy)<10&&performance.now()-downAt.t<350){ setNdc(e); worldPoint(); gust.set(fPt.x,fPt.y,fPt.z,1); }
+  }
+  ptrs.delete(e.pointerId); if(ptrs.size<2) pinch0=0;
+  if(ptrs.size===0){ fingerDown=false; downAt=null; }
+}
+canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',up);
+canvas.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') lastMove=-10; });
+canvas.addEventListener('wheel',e=>{ e.preventDefault(); zoom=Math.min(1.6,Math.max(.55,zoom*(1+Math.sign(e.deltaY)*.08))); lastUser=now; },{passive:false});
+const target=new T.Vector3();
+function worldPoint(){
+  ray.set(ndc.x,ndc.y,.5).unproject(camera).sub(camera.position).normalize();
+  const dist=camera.position.distanceTo(target)*.92;
+  fPt.copy(camera.position).addScaledVector(ray,dist);
+}
+
+// ---------- chapters ----------
+let chap=0, switchAt=0, userPicked=false, autoAt=13, ready=false;
+function go(i,byUser){
+  if(i===chap||!ready) return;
+  chap=i; switchAt=now; autoAt=now+14;
+  if(byUser) userPicked=true;
+  document.querySelectorAll('#chapters button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===i)));
+  if(SIM){ const L=LOOK[i]; const u=velMat.uniforms;
+    u.tTarget.value=targets[i]; u.uSwitch.value=now; u.uAttract.value=L.attract; u.uCurl.value=reduce?L.curl*.5:L.curl; u.uGrav.value=L.grav; u.uWind.value.copy(L.wind); u.uWrap.value=L.wrap; posMat.uniforms.uWrap.value=L.wrap;
+    if(i>0) gust.set(target.x,target.y,target.z,.55);
+  }
+}
+$('chapters').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) go(+b.dataset.i,true); });
+$('dbg').addEventListener('click',e=>{ const on=document.body.classList.toggle('debug'); e.currentTarget.setAttribute('aria-pressed',String(on)); compMat.uniforms.uDebug.value=on?1:0; });
+if(!SIM) $('dbg').hidden=true;
+
+// ---------- loop ----------
+let now=0, last=performance.now(), frames=0, acc=0, fpsT=0, fps=60, slowT=0, first=true;
+const camF=new T.Vector3(), camR=new T.Vector3(), camU=new T.Vector3(), sunW=new T.Vector3(), sunV=new T.Vector3();
+const lerpC=(c,t,k)=>c.lerp(t,k);
+resize(true);
+canvas.addEventListener('webglcontextlost',e=>{ e.preventDefault(); fail('context lost'); });
+
+function frame(t){
+  requestAnimationFrame(frame);
+  const dtr=Math.min((t-last)/1000,.1); last=t; now+=dtr;
+  const dt=Math.min(dtr,1/30);
+  // perf
+  frames++; fpsT+=dtr; if(fpsT>.5){ fps=frames/fpsT; frames=0; fpsT=0;
+    hud.textContent=W<640?`${Math.round(fps)} i/s · ${N.toLocaleString('fr-FR')} grains`:`${Math.round(fps)} images/s · ${N.toLocaleString('fr-FR')} grains · ${isGL2?'WebGL 2':'WebGL 1'}`;
+    if(now>3&&fps<42&&level<LEVELS.length-1){ slowT++; if(slowT>=3){ level++; slowT=0; resize(true); } } else slowT=0;
+  }
+  if(!ready) return;
+  if(first){ first=false; canvas.classList.add('on'); status.textContent=''; }
+  if(!userPicked&&!reduce&&now>autoAt) go((chap+1)%CH.length,false);
+
+  // look easing
+  const L=LOOK[chap], k=1-Math.exp(-dt*1.6);
+  for(const n of ['top','hor','gnd','sunc','a','b','c']) lerpC(cur[n],L[n],k);
+  cur.sun.lerp(L.sun,k).normalize();
+  cur.r+=(L.r-cur.r)*k; cur.ph+=(L.ph-cur.ph)*k; cur.ty+=(L.ty-cur.ty)*k; cur.rays+=(L.rays-cur.rays)*k; partUni.uHS.value+=(L.hs-partUni.uHS.value)*k; partUni.uFogK.value+=((L.fog||1)-partUni.uFogK.value)*k; partUni.uSz.value+=((L.sz||1)-partUni.uSz.value)*k;
+
+  // camera orbit with inertia, drifting home when left alone
+  orbT+=orbVT; orbP+=orbVP; orbVT*=Math.pow(.9,dt*60); orbVP*=Math.pow(.9,dt*60);
+  const idle=now-lastUser>4;
+  if(idle){ orbT*=Math.pow(.992,dt*60); orbP*=Math.pow(.985,dt*60); }
+  const auto=(reduce||chap===3)?0:Math.sin(now*.08)*.35;
+  const th=orbT+auto, ph=Math.min(1.2,Math.max(-.12,cur.ph+orbP));
+  const R=cur.r*zoom*(W/H<1?1.08:1);
+  target.set(0,cur.ty,0);
+  camera.position.set(Math.sin(th)*Math.cos(ph)*R, cur.ty+Math.sin(ph)*R, Math.cos(th)*Math.cos(ph)*R);
+  camera.lookAt(target); camera.updateMatrixWorld();
+
+  // sky basis
+  camera.getWorldDirection(camF); camR.setFromMatrixColumn(camera.matrixWorld,0); camU.setFromMatrixColumn(camera.matrixWorld,1);
+  const su=skyMat.uniforms; su.uR.value.copy(camR); su.uU.value.copy(camU); su.uF.value.copy(camF);
+  su.uTan.value=Math.tan(camera.fov*Math.PI/360); su.uAsp.value=camera.aspect;
+  sunV.copy(cur.sun).transformDirection(camera.matrixWorldInverse); partUni.uSunV.value.copy(sunV);
+
+  // finger / wind
+  const active=fingerDown||(now-lastMove<.35&&ptrs.size<2&&!touch);
+  if(active){ worldPoint(); if(fHas){ fVel.lerp(fPt.clone().sub(fPrev).divideScalar(Math.max(dt,1e-3)).clampLength(0,14),.35); } fPrev.copy(fPt); fHas=true; }
+  else { fVel.multiplyScalar(.85); fHas=false; }
+  gust.w*=Math.pow(.8,dt*60);
+
+  if(SIM){
+    const u=velMat.uniforms;
+    u.uDt.value=dt; u.uTime.value=now; u.uFinger.value+=((active?1:0)-u.uFinger.value)*.25;
+    u.uRo.value.copy(camera.position); u.uRd.value.copy(ray); u.uFVel.value.copy(fVel); u.uGust.value.copy(gust);
+    u.tPos.value=posA.texture; u.tVel.value=velA.texture;
+    simMesh.material=velMat; renderer.setRenderTarget(velB); renderer.render(simScene,simCam);
+    [velA,velB]=[velB,velA];
+    const pu=posMat.uniforms; pu.tPos.value=posA.texture; pu.tVel.value=velA.texture; pu.uDt.value=dt;
+    simMesh.material=posMat; renderer.setRenderTarget(posB); renderer.render(simScene,simCam);
+    [posA,posB]=[posB,posA];
+    partUni.tPos.value=posA.texture; partUni.tVel.value=velA.texture; compMat.uniforms.tDbg.value=posA.texture;
+  } else {
+    const w=partUni.uW.value, tw=[0,0,0,0]; tw[chap]=1;
+    w.set(w.x+(tw[0]-w.x)*k*1.5,w.y+(tw[1]-w.y)*k*1.5,w.z+(tw[2]-w.z)*k*1.5,w.w+(tw[3]-w.w)*k*1.5);
+    partUni.uTime.value=now;
+  }
+
+  // sun on screen for the light shafts
+  sunW.copy(camera.position).addScaledVector(cur.sun,60).project(camera);
+  const vis=T.MathUtils.smoothstep(camF.dot(cur.sun),-.05,.35);
+  raysMat.uniforms.uSun.value.set(sunW.x*.5+.5,sunW.y*.5+.5);
+  compMat.uniforms.uRays.value=cur.rays*vis; compMat.uniforms.uTime.value=now;
+
+  // occlusion pass, then rays, then the full scene, then the final composite
+  if(vis>0.01){
+    skyMat.uniforms.uOcc.value=1; partUni.uOcc.value=1;
+    renderer.setRenderTarget(rtOcc); renderer.render(scene,camera);
+    skyMat.uniforms.uOcc.value=0; partUni.uOcc.value=0;
+    postMesh.material=raysMat; renderer.setRenderTarget(rtRays); renderer.render(postScene,orthoCam);
+  }
+  renderer.setRenderTarget(rtScene); renderer.render(scene,camera);
+  postMesh.material=compMat; renderer.setRenderTarget(null); renderer.render(postScene,orthoCam);
+}
+requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>
